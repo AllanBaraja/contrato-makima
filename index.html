@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contrato da Makima</title>
+    <link rel="manifest" href="manifest.json">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .then(reg => console.log('Makima está observando no fundo (SW registrado).'))
+        .catch(err => console.log('Falha na vigilância:', err));
+    });
+  }
+</script>
+    <style>
+        :root {
+            --makima-red: #8A0303;
+            --makima-dark: #1a1a1a;
+            --makima-white: #f5f5f5;
+        }
+        body {
+            background-color: var(--makima-dark);
+            color: var(--makima-white);
+            font-family: 'Courier New', Courier, monospace;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { color: var(--makima-red); font-size: 2em; }
+        .quote { font-style: italic; color: #ff6666; margin-bottom: 20px; }
+        
+        .input-group { margin-bottom: 20px; }
+        select, input, button {
+            padding: 10px;
+            background: var(--makima-dark);
+            color: var(--makima-white);
+            border: 1px solid var(--makima-red);
+            outline: none;
+            border-radius: 5px;
+        }
+        button { background: var(--makima-red); cursor: pointer; font-weight: bold; }
+        button:hover { background: #a80505; }
+
+        .task-list { max-width: 400px; margin: 0 auto; text-align: left; }
+        .task {
+            background: #2a2a2a;
+            padding: 10px;
+            margin: 5px 0;
+            border-left: 4px solid var(--makima-red);
+            display: flex;
+            justify-content: space-between;
+            transition: all 0.5s ease;
+        }
+        .task.completed {
+            text-decoration: line-through;
+            opacity: 0;
+            transform: translateX(100%);
+            pointer-events: none;
+        }
+
+        #reward-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); justify-content: center; align-items: center;
+            flex-direction: column; z-index: 10;
+        }
+        #reward-modal img { max-width: 80%; max-height: 80%; border: 5px solid var(--makima-red); }
+        .makima-approves { font-size: 2em; color: var(--makima-red); margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1>Makima está ouvindo.</h1>
+    <div class="quote" id="daily-quote">"Seja um bom cachorrinho, Allan."</div>
+
+    <div class="input-group">
+        <select id="category">
+            <option value="Treino">Treino</option>
+            <option value="Estudo">Estudo</option>
+            <option value="Aprendizado">Aprendizado</option>
+            <option value="Leitura">Leitura</option>
+            <option value="Melhoria Pessoal">Melhoria Pessoal</option>
+            <option value="Hobbies">Hobbies</option>
+            <option value="Carreira">Carreira</option>
+        </select>
+        <input type="text" id="task-name" placeholder="O que fará por mim?">
+        <button onclick="addTask()">Jurar Lealdade</button>
+    </div>
+
+    <div class="task-list" id="tasks"></div>
+    
+    <div id="reward-modal" onclick="closeReward()">
+        <div class="makima-approves">Makima aprova. Bom garoto.</div>
+        <img id="reward-image" src="" alt="Recompensa">
+    </div>
+
+    <script>
+        // Imagens que você vai carregar (coloque os caminhos ou URLs aqui)
+        const allImages = [
+            "imagens/MakimaCosplay.jpg",
+            "imagens/MakimaCosplay1.jpg",
+            "imagens/MakimaCosplay2.jpg",
+            "imagens/MakimaCosplay3.jpg",
+            "imagens/MakimaCosplay4.jpg",
+            "imagens/MakimaCosplay5.jpg",
+            "imagens/MakimaCosplay6.jpg",
+            "imagens/MakimaCosplay7.jpg",
+            "imagens/MakimaCosplay8.jpg",
+            "imagens/MakimaCosplay9.jpg",
+            "imagens/MakimaCosplay10.jpg",
+            "imagens/MakimaCosplay11.jpg",
+            "imagens/MakimaCosplay12.jpg",
+            "imagens/MakimaCosplay13.jpg",
+            "imagens/MakimaCosplay14.jpg",
+            "imagens/MakimaCosplay15.jpg",
+            "imagens/MakimaCosplay16.jpg",
+            "imagens/MakimaCosplay17.jpg",
+            "imagens/MakimaCosplay18.jpg",
+            "imagens/MakimaCosplay19.jpg",
+            "imagens/MakimaCosplay21.jpg",
+            "imagens/MakimaCosplay22.jpg",
+            "imagens/MakimaCosplay23.jpg",
+            "imagens/MakimaCosplay24.jpg",
+            "imagens/MakimaCosplay25.jpg",
+            "imagens/MakimaCosplay26.jpg"
+        ];
+        
+        let recentImages = JSON.parse(localStorage.getItem('recentImages')) || [];
+        let tasks = JSON.parse(localStorage.getItem('makimaTasks')) || [];
+        let stats = JSON.parse(localStorage.getItem('makimaStats')) || {};
+
+        function saveState() {
+            localStorage.setItem('makimaTasks', JSON.stringify(tasks));
+            localStorage.setItem('recentImages', JSON.stringify(recentImages));
+            localStorage.setItem('makimaStats', JSON.stringify(stats));
+        }
+
+        function checkMockery() {
+            const today = new Date().toDateString();
+            const lastLogin = localStorage.getItem('lastLoginDate');
+            const completedYesterday = localStorage.getItem('completedYesterday') || 0;
+
+            if (lastLogin && lastLogin !== today && completedYesterday == 0) {
+                alert("Makima: Nenhuma ordem cumprida ontem, Allan? Que cachorro inútil. Espero mais de você hoje.");
+            }
+            
+            if (lastLogin !== today) {
+                localStorage.setItem('completedYesterday', 0); // Reseta para o novo dia
+                localStorage.setItem('lastLoginDate', today);
+            }
+        }
+
+        function renderTasks() {
+            const list = document.getElementById('tasks');
+            list.innerHTML = '';
+            tasks.forEach((t, index) => {
+                if (!t.completed) {
+                    list.innerHTML += `
+                        <div class="task" id="task-${index}">
+                            <span>[${t.category}] ${t.name}</span>
+                            <button onclick="completeTask(${index})">Feito</button>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function addTask() {
+            const name = document.getElementById('task-name').value;
+            const category = document.getElementById('category').value;
+            if (!name) return;
+            
+            tasks.push({ name, category, completed: false });
+            saveState();
+            renderTasks();
+            document.getElementById('task-name').value = '';
+        }
+
+        function completeTask(index) {
+            // Animação de riscar e sumir
+            const taskDiv = document.getElementById(`task-${index}`);
+            taskDiv.classList.add('completed');
+            
+            setTimeout(() => {
+                tasks[index].completed = true;
+                
+                // Atualiza Análise de Evolução
+                const cat = tasks[index].category;
+                stats[cat] = (stats[cat] || 0) + 1;
+                
+                // Atualiza contador diário
+                let doneToday = parseInt(localStorage.getItem('completedYesterday') || 0);
+                localStorage.setItem('completedYesterday', doneToday + 1);
+
+                saveState();
+                renderTasks();
+                showReward();
+            }, 500); // Espera a animação de CSS terminar
+        }
+
+        function showReward() {
+            let available = allImages.filter(img => !recentImages.includes(img));
+            if (available.length === 0) available = allImages; // Fallback de segurança
+
+            let chosen = available[Math.floor(Math.random() * available.length)];
+            
+            recentImages.push(chosen);
+            if (recentImages.length >= 10) recentImages.shift(); // Mantém o intervalo de 10
+
+            document.getElementById('reward-image').src = chosen;
+            document.getElementById('reward-modal').style.display = 'flex';
+            
+            if (window.Notification && Notification.permission === "granted") {
+                new Notification("Makima aprova.", { body: "Bom garoto, Allan." });
+            }
+            saveState();
+        }
+
+        function closeReward() {
+            document.getElementById('reward-modal').style.display = 'none';
+        }
+
+        // Permissão para notificações e checagem inicial
+        if (window.Notification && Notification.permission !== "granted") {
+            Notification.requestPermission();
+        }
+        
+        checkMockery();
+        renderTasks();
+    </script>
+</body>
+</html>
